@@ -1,97 +1,290 @@
 
--- V2: Them tinh nang cho website loi nhan
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eee8ff">
+<title>Lời Nhắn Gửi Thế Giới 💌</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;color:#302746;
+ background:linear-gradient(135deg,#e9eaff,#fceafa,#fff2f7);
+ min-height:100vh;
+}
+header{text-align:center;padding:48px 15px 25px}
+header .logo{font-size:52px}
+header h1{font-size:30px;margin:10px}
+header p{color:#81778e;line-height:1.6}
+main{max-width:720px;margin:auto;padding:12px}
+.card{
+ background:#fff;padding:23px;border-radius:25px;
+ margin-bottom:22px;box-shadow:0 8px 30px #5d44851a;
+}
+h2{font-size:21px;margin:0 0 18px}
+input,textarea,select{
+ width:100%;padding:14px;margin:7px 0;
+ border:1px solid #ddd5eb;border-radius:13px;
+ font-size:16px;background:white;color:#302746;
+}
+textarea{height:110px;resize:vertical}
+button{
+ border:0;border-radius:12px;padding:12px 17px;
+ background:linear-gradient(100deg,#9b70e6,#688ce9);
+ color:white;font-size:15px;font-weight:bold;
+ cursor:pointer;
+}
+button:disabled{opacity:.5}
+.full{width:100%;padding:16px}
+.secondary{background:#eee8fa;color:#7154a6}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tools>*{flex:1}
+.note{
+ background:#faf8ff;border:1px solid #eee7f8;
+ border-radius:17px;padding:17px;margin:13px 0;
+}
+.note-head{display:flex;justify-content:space-between;gap:8px}
+.note strong{color:#8059bd}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.time{font-size:12px;color:#999}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+.actions button{font-size:13px;padding:9px 12px}
+.heart{background:#ffe8f0;color:#c34c81}
+.report{background:#f0edf5;color:#777}
+.empty{text-align:center;color:#999;padding:25px}
+#status{font-size:14px;margin-top:12px;line-height:1.5}
+footer{text-align:center;padding:25px;color:#8d8296}
+#effects{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.float-heart{position:absolute;bottom:-30px;animation:fly 5s linear forwards}
+@keyframes fly{to{transform:translateY(-110vh) rotate(35deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="effects"></div>
 
--- 1. Them danh muc va luot thich
-ALTER TABLE public.messages
-ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Tâm sự',
-ADD COLUMN IF NOT EXISTS likes_count INTEGER NOT NULL DEFAULT 0,
-ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
+<header>
+ <div class="logo">💌</div>
+ <h1>Lời Nhắn Gửi Thế Giới</h1>
+ <p>Nơi những lời nhắn nhỏ bé được sẻ chia.<br>
+ Hãy gửi một điều tốt đẹp đến mọi người 💜</p>
+</header>
 
--- 2. Gioi han danh muc
-ALTER TABLE public.messages
-ADD CONSTRAINT messages_category_check
-CHECK (category IN (
-'Tâm sự',
-'Tình bạn',
-'Tình yêu',
-'Động lực',
-'Hài hước'
-));
+<main>
+<section class="card">
+ <h2>✍️ Gửi lời nhắn của bạn</h2>
+ <form id="form">
+  <input id="name" maxlength="30"
+   placeholder="Tên của bạn (bỏ trống để ẩn danh)">
+  <select id="category">
+   <option value="Tâm sự">🌷 Tâm sự</option>
+   <option value="Tình bạn">🤝 Tình bạn</option>
+   <option value="Tình yêu">💗 Tình yêu</option>
+   <option value="Động lực">🌟 Động lực</option>
+   <option value="Hài hước">😂 Hài hước</option>
+  </select>
+  <textarea id="message" maxlength="500"
+   placeholder="Hãy viết điều bạn muốn chia sẻ..." required></textarea>
+  <button class="full" id="send">💌 Gửi lời nhắn</button>
+  <div id="status" role="status"></div>
+ </form>
+</section>
 
--- 3. Cap nhat quyen doc:
--- Chi hien thi loi nhan chua bi an
-DROP POLICY IF EXISTS "Anyone can read messages"
-ON public.messages;
+<section class="card">
+ <h2>🌸 Những lời nhắn từ mọi người</h2>
+ <input id="search" placeholder="🔍 Tìm theo tên hoặc nội dung...">
+ <div class="tools">
+  <select id="filter">
+   <option value="Tất cả">🌈 Tất cả lời nhắn</option>
+   <option value="Tâm sự">🌷 Tâm sự</option>
+   <option value="Tình bạn">🤝 Tình bạn</option>
+   <option value="Tình yêu">💗 Tình yêu</option>
+   <option value="Động lực">🌟 Động lực</option>
+   <option value="Hài hước">😂 Hài hước</option>
+  </select>
+  <button id="refresh" type="button">↻ Làm mới</button>
+ </div>
+ <div id="count" class="time"></div>
+ <div id="list"><div class="empty">Đang tải...</div></div>
+</section>
+</main>
 
-CREATE POLICY "Anyone can read visible messages"
-ON public.messages
-FOR SELECT
-TO anon, authenticated
-USING (is_hidden = false);
+<footer>Được tạo bằng ❤️ dành cho tất cả mọi người.</footer>
 
--- 4. Tao bang luu luot thich
-CREATE TABLE IF NOT EXISTS public.message_likes (
- id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- message_id BIGINT NOT NULL
- REFERENCES public.messages(id) ON DELETE CASCADE,
- voter_id UUID NOT NULL,
- created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
- UNIQUE(message_id, voter_id)
-);
+<script>
+const URL='https://bzlioqufohjgrvkfishz.supabase.co';
+const KEY='sb_publishable_78WTWPbMeAsIvxCKZjDlsQ_NAbEkSLF';
+const db=window.supabase.createClient(URL,KEY);
 
-ALTER TABLE public.message_likes ENABLE ROW LEVEL SECURITY;
+let allMessages=[];
+const $=id=>document.getElementById(id);
 
-CREATE POLICY "Anyone can like messages"
-ON public.message_likes
-FOR INSERT
-TO anon, authenticated
-WITH CHECK (true);
+function voterId(){
+ let id=localStorage.getItem('community_voter');
+ if(!id){
+  id=crypto.randomUUID();
+  localStorage.setItem('community_voter',id);
+ }
+ return id;
+}
 
--- 5. Ham cap nhat luot thich tu dong
-CREATE OR REPLACE FUNCTION public.update_message_likes()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
- UPDATE public.messages
- SET likes_count = likes_count + 1
- WHERE id = NEW.message_id;
- RETURN NEW;
-END;
-$$;
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ })[c]);
+}
 
-DROP TRIGGER IF EXISTS message_like_counter
-ON public.message_likes;
+function dateText(date){
+ return new Date(date).toLocaleString('vi-VN');
+}
 
-CREATE TRIGGER message_like_counter
-AFTER INSERT ON public.message_likes
-FOR EACH ROW
-EXECUTE FUNCTION public.update_message_likes();
+async function loadMessages(){
+ $('list').innerHTML='<div class="empty">Đang tải lời nhắn...</div>';
 
--- 6. Tao bang bao cao loi nhan
-CREATE TABLE IF NOT EXISTS public.message_reports (
- id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- message_id BIGINT NOT NULL
- REFERENCES public.messages(id) ON DELETE CASCADE,
- reason TEXT NOT NULL,
- created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
- CONSTRAINT report_reason_check
- CHECK (char_length(reason) BETWEEN 3 AND 200)
-);
+ const {data,error}=await db.from('messages')
+  .select('id,name,message,category,likes_count,created_at')
+  .order('created_at',{ascending:false}).limit(100);
 
-ALTER TABLE public.message_reports ENABLE ROW LEVEL SECURITY;
+ if(error){
+  $('list').textContent='Không thể tải dữ liệu. Hãy thử lại.';
+  console.error(error);return;
+ }
 
-CREATE POLICY "Anyone can report messages"
-ON public.message_reports
-FOR INSERT
-TO anon, authenticated
-WITH CHECK (true);
+ allMessages=data||[];
+ render();
+}
 
--- 7. Cap quyen can thiet
-GRANT SELECT, INSERT ON public.message_likes TO anon, authenticated;
-GRANT USAGE, SELECT ON SEQUENCE public.message_likes_id_seq TO anon, authenticated;
+function render(){
+ const keyword=$('search').value.trim().toLowerCase();
+ const category=$('filter').value;
 
-GRANT INSERT ON public.message_reports TO anon, authenticated;
-GRANT USAGE, SELECT ON SEQUENCE public.message_reports_id_seq TO anon, authenticated;
+ const items=allMessages.filter(m=>
+  (category==='Tất cả'||m.category===category)&&
+  (String(m.name).toLowerCase().includes(keyword)||
+   String(m.message).toLowerCase().includes(keyword))
+ );
+
+ $('count').textContent=`Hiển thị ${items.length} lời nhắn`;
+
+ if(!items.length){
+  $('list').innerHTML='<div class="empty">Không tìm thấy lời nhắn nào 💗</div>';
+  return;
+ }
+
+ $('list').innerHTML=items.map(m=>`
+  <article class="note">
+   <div class="note-head">
+    <strong>💜 ${escapeHTML(m.name)}</strong>
+    <span class="time">${escapeHTML(m.category||'Tâm sự')}</span>
+   </div>
+   <p>${escapeHTML(m.message)}</p>
+   <div class="time">${dateText(m.created_at)}</div>
+   <div class="actions">
+    <button class="heart" data-like="${m.id}">
+     ❤️ ${Number(m.likes_count)||0}
+    </button>
+    <button class="report" data-report="${m.id}">
+     ⚑ Báo cáo
+    </button>
+   </div>
+  </article>
+ `).join('');
+}
+
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();
+
+ const name=$('name').value.trim()||'Ẩn danh';
+ const message=$('message').value.trim();
+ const category=$('category').value;
+
+ if(!message||message.length>500){
+  $('status').textContent='Vui lòng nhập lời nhắn hợp lệ.';
+  return;
+ }
+
+ $('send').disabled=true;
+ $('status').textContent='Đang gửi...';
+
+ const {error}=await db.from('messages').insert({
+  name,message,category
+ });
+
+ $('send').disabled=false;
+
+ if(error){
+  $('status').textContent='Gửi thất bại. Hãy thử lại!';
+  console.error(error);return;
+ }
+
+ $('form').reset();
+ $('status').textContent='Gửi lời nhắn thành công! 💗';
+ await loadMessages();
+});
+
+$('list').addEventListener('click',async e=>{
+ const like=e.target.closest('[data-like]');
+ const report=e.target.closest('[data-report]');
+
+ if(like){
+  const id=Number(like.dataset.like);
+  const last=JSON.parse(localStorage.getItem('liked_messages')||'[]');
+
+  if(last.includes(id)){
+   alert('Bạn đã thả tim lời nhắn này trên thiết bị!');
+   return;
+  }
+
+  like.disabled=true;
+  const {error}=await db.from('message_likes').insert({
+   message_id:id,voter_id:voterId()
+  });
+
+  if(error){
+   alert('Chưa thể thả tim. Có thể bạn đã thích lời nhắn này.');
+   like.disabled=false;
+   return;
+  }
+
+  last.push(id);
+  localStorage.setItem('liked_messages',JSON.stringify(last));
+  await loadMessages();
+ }
+
+ if(report){
+  const reason=prompt('Lý do báo cáo lời nhắn này?');
+  if(!reason||reason.trim().length<3)return;
+
+  const {error}=await db.from('message_reports').insert({
+   message_id:Number(report.dataset.report),
+   reason:reason.trim().slice(0,200)
+  });
+
+  alert(error?'Không gửi được báo cáo.':'Đã gửi báo cáo. Cảm ơn bạn!');
+ }
+});
+
+$('search').addEventListener('input',render);
+$('filter').addEventListener('change',render);
+$('refresh').addEventListener('click',loadMessages);
+
+setInterval(loadMessages,30000);
+
+function floatingHeart(){
+ const h=document.createElement('span');
+ h.className='float-heart';
+ h.textContent=['💗','💜','💕','✨'][Math.floor(Math.random()*4)];
+ h.style.left=Math.random()*100+'%';
+ h.style.fontSize=(15+Math.random()*17)+'px';
+ $('effects').appendChild(h);
+ setTimeout(()=>h.remove(),5000);
+}
+setInterval(floatingHeart,1100);
+
+loadMessages();
+</script>
+</body>
+ </html>
+ 
