@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lời Nhắn Gửi Thế Giới 💌</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ color:#292342;
+ background:linear-gradient(135deg,#f6eaff,#e5edff,#fff0f5);
+ min-height:100vh;
+}
+header{text-align:center;padding:55px 16px 30px}
+header h1{font-size:32px;margin:10px 0}
+header p{color:#716b84;line-height:1.6}
+main{max-width:680px;margin:auto;padding:15px}
+.card{
+ background:white;padding:23px;border-radius:20px;
+ box-shadow:0 8px 30px #55408015;margin-bottom:22px;
+}
+h2{margin-top:0;font-size:21px}
+input,textarea{
+ width:100%;padding:14px;margin:9px 0;
+ border:1px solid #ddd5ee;border-radius:12px;
+ font-size:16px;font-family:inherit;
+}
+textarea{height:115px;resize:vertical}
+button{
+ border:0;border-radius:12px;padding:14px 20px;
+ background:linear-gradient(100deg,#9671e9,#6d8bea);
+ color:white;font-size:16px;font-weight:bold;
+ cursor:pointer;
+}
+button:disabled{opacity:.6}
+.full{width:100%}
+.note{
+ background:#faf8ff;padding:15px;border-radius:13px;
+ margin:12px 0;border:1px solid #eee8fa;
+}
+.note strong{color:#7958bd}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.time{font-size:12px;color:#999}
+#status{font-size:14px;margin-top:12px}
+.empty{text-align:center;color:#999;padding:25px}
+footer{text-align:center;padding:25px;color:#888;font-size:13px}
+.honey{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+
+<header>
+ <div style="font-size:48px">💌</div>
+ <h1>Lời Nhắn Gửi Thế Giới</h1>
+ <p>Một nơi để gửi gắm những điều bạn muốn nói.<br>
+ Một lời nhắn nhỏ, một niềm vui lớn.</p>
+</header>
+
+<main>
+ <section class="card">
+  <h2>✍️ Gửi lời nhắn của bạn</h2>
+  <form id="messageForm">
+   <input id="name" maxlength="30"
+    placeholder="Tên của bạn (để trống nếu muốn ẩn danh)">
+   <textarea id="message" maxlength="500"
+    placeholder="Hãy viết điều bạn muốn chia sẻ..." required></textarea>
+   <input class="honey" id="website" tabindex="-1"
+    autocomplete="off" aria-hidden="true">
+   <button class="full" id="sendBtn" type="submit">
+    💌 Gửi lời nhắn
+   </button>
+   <div id="status" role="status"></div>
+  </form>
+ </section>
+
+ <section class="card">
+  <h2>🌷 Những lời nhắn từ mọi người</h2>
+  <button type="button" id="refreshBtn">↻ Làm mới</button>
+  <div id="messages">
+   <div class="empty">Đang tải lời nhắn...</div>
+  </div>
+ </section>
+</main>
+
+<footer>
+Được tạo bằng ❤️ dành cho tất cả mọi người.
+</footer>
+
+<script>
+const SUPABASE_URL =
+'https://bzlioqufohjgrvkfishz.supabase.co';
+
+const SUPABASE_KEY =
+'sb_publishable_78WTWPbMeAsIvxCKZjDlsQ_NAbEkSLF';
+
+const db = window.supabase.createClient(
+ SUPABASE_URL, SUPABASE_KEY
+);
+
+const form = document.getElementById('messageForm');
+const statusBox = document.getElementById('status');
+const messagesBox = document.getElementById('messages');
+const sendBtn = document.getElementById('sendBtn');
+
+function showStatus(text,color){
+ statusBox.textContent=text;
+ statusBox.style.color=color;
+}
+
+function escapeText(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ })[c]);
+}
+
+function formatDate(date){
+ return new Date(date).toLocaleString('vi-VN');
+}
+
+async function loadMessages(){
+ messagesBox.innerHTML =
+ '<div class="empty">Đang tải...</div>';
+
+ const {data,error}=await db
+ .from('messages')
+ .select('id,name,message,created_at')
+ .order('created_at',{ascending:false})
+ .limit(100);
+
+ if(error){
+  messagesBox.textContent='Không thể tải lời nhắn. Hãy thử lại!';
+  console.error(error);
+  return;
+ }
+
+ if(!data.length){
+  messagesBox.innerHTML=
+   '<div class="empty">Chưa có lời nhắn nào. Hãy là người đầu tiên! 💗</div>';
+  return;
+ }
+
+ messagesBox.innerHTML=data.map(item=>`
+  <article class="note">
+   <strong>💜 ${escapeText(item.name)}</strong>
+   <p>${escapeText(item.message)}</p>
+   <div class="time">${formatDate(item.created_at)}</div>
+  </article>
+ `).join('');
+}
+
+form.addEventListener('submit',async function(e){
+ e.preventDefault();
+
+ const name=document.getElementById('name').value.trim()
+  ||'Ẩn danh';
+ const message=document.getElementById('message').value.trim();
+
+ if(document.getElementById('website').value) return;
+
+ if(name.length>30 || !message || message.length>500){
+  showStatus('Vui lòng kiểm tra lại nội dung.','#d33');
+  return;
+ }
+
+ sendBtn.disabled=true;
+ sendBtn.textContent='Đang gửi...';
+
+ const {error}=await db.from('messages').insert({
+  name:name,
+  message:message
+ });
+
+ sendBtn.disabled=false;
+ sendBtn.textContent='💌 Gửi lời nhắn';
+
+ if(error){
+  showStatus('Gửi thất bại. Vui lòng thử lại!','#d33');
+  console.error(error);
+  return;
+ }
+
+ showStatus('Gửi lời nhắn thành công! 💗','#27965b');
+ form.reset();
+ await loadMessages();
+});
+
+document.getElementById('refreshBtn')
+ .addEventListener('click',loadMessages);
+
+loadMessages();
+setInterval(loadMessages,30000);
+</script>
+</body>
+     </html>
+     
