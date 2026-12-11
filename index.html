@@ -6,7 +6,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#eee8ff">
 <title>Lời Nhắn Gửi Thế Giới 💌</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -38,7 +40,6 @@ button{
 }
 button:disabled{opacity:.5}
 .full{width:100%;padding:16px}
-.secondary{background:#eee8fa;color:#7154a6}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .tools>*{flex:1}
 .note{
@@ -58,25 +59,32 @@ button:disabled{opacity:.5}
 footer{text-align:center;padding:25px;color:#8d8296}
 #effects{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
 .float-heart{position:absolute;bottom:-30px;animation:fly 5s linear forwards}
-@keyframes fly{to{transform:translateY(-110vh) rotate(35deg);opacity:0}}
+@keyframes fly{
+ to{transform:translateY(-110vh) rotate(35deg);opacity:0}
+}
 </style>
 </head>
+
 <body>
 <div id="effects"></div>
 
 <header>
  <div class="logo">💌</div>
  <h1>Lời Nhắn Gửi Thế Giới</h1>
- <p>Nơi những lời nhắn nhỏ bé được sẻ chia.<br>
- Hãy gửi một điều tốt đẹp đến mọi người 💜</p>
+ <p>
+  Nơi những lời nhắn nhỏ bé được sẻ chia.<br>
+  Hãy gửi một điều tốt đẹp đến mọi người 💜
+ </p>
 </header>
 
 <main>
 <section class="card">
  <h2>✍️ Gửi lời nhắn của bạn</h2>
+
  <form id="form">
   <input id="name" maxlength="30"
    placeholder="Tên của bạn (bỏ trống để ẩn danh)">
+
   <select id="category">
    <option value="Tâm sự">🌷 Tâm sự</option>
    <option value="Tình bạn">🤝 Tình bạn</option>
@@ -84,16 +92,25 @@ footer{text-align:center;padding:25px;color:#8d8296}
    <option value="Động lực">🌟 Động lực</option>
    <option value="Hài hước">😂 Hài hước</option>
   </select>
+
   <textarea id="message" maxlength="500"
-   placeholder="Hãy viết điều bạn muốn chia sẻ..." required></textarea>
-  <button class="full" id="send">💌 Gửi lời nhắn</button>
+   placeholder="Hãy viết điều bạn muốn chia sẻ..."
+   required></textarea>
+
+  <button class="full" id="send" type="submit">
+   💌 Gửi lời nhắn
+  </button>
+
   <div id="status" role="status"></div>
  </form>
 </section>
 
 <section class="card">
  <h2>🌸 Những lời nhắn từ mọi người</h2>
- <input id="search" placeholder="🔍 Tìm theo tên hoặc nội dung...">
+
+ <input id="search"
+  placeholder="🔍 Tìm theo tên hoặc nội dung...">
+
  <div class="tools">
   <select id="filter">
    <option value="Tất cả">🌈 Tất cả lời nhắn</option>
@@ -103,73 +120,118 @@ footer{text-align:center;padding:25px;color:#8d8296}
    <option value="Động lực">🌟 Động lực</option>
    <option value="Hài hước">😂 Hài hước</option>
   </select>
+
   <button id="refresh" type="button">↻ Làm mới</button>
  </div>
+
  <div id="count" class="time"></div>
- <div id="list"><div class="empty">Đang tải...</div></div>
+ <div id="list">
+  <div class="empty">Đang tải...</div>
+ </div>
 </section>
 </main>
 
-<footer>Được tạo bằng ❤️ dành cho tất cả mọi người.</footer>
+<footer>
+ Được tạo bằng ❤️ dành cho tất cả mọi người.
+</footer>
 
 <script>
 const URL='https://bzlioqufohjgrvkfishz.supabase.co';
+
 const KEY='sb_publishable_78WTWPbMeAsIvxCKZjDlsQ_NAbEkSLF';
+
 const db=window.supabase.createClient(URL,KEY);
 
 let allMessages=[];
+
 const $=id=>document.getElementById(id);
 
+
+// Tạo ID thiết bị để ghi nhận lượt thích
 function voterId(){
  let id=localStorage.getItem('community_voter');
+
  if(!id){
   id=crypto.randomUUID();
   localStorage.setItem('community_voter',id);
  }
+
  return id;
 }
 
+
+// Chống chèn HTML
 function escapeHTML(value){
  return String(value).replace(/[&<>"']/g,c=>({
- '&':'&amp;','<':'&lt;','>':'&gt;',
- '"':'&quot;',"'":'&#39;'
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
  })[c]);
 }
 
+
+// Định dạng ngày giờ
 function dateText(date){
  return new Date(date).toLocaleString('vi-VN');
 }
 
+
+// Tải lời nhắn từ Supabase
 async function loadMessages(){
- $('list').innerHTML='<div class="empty">Đang tải lời nhắn...</div>';
 
- const {data,error}=await db.from('messages')
-  .select('id,name,message,category,likes_count,created_at')
-  .order('created_at',{ascending:false}).limit(100);
+ $('list').innerHTML=
+  '<div class="empty">Đang tải lời nhắn...</div>';
 
- if(error){
-  $('list').textContent='Không thể tải dữ liệu. Hãy thử lại.';
-  console.error(error);return;
+ try{
+  const {data,error}=await db
+   .from('messages')
+   .select('id,name,message,category,likes_count,created_at')
+   .eq('is_hidden',false)
+   .order('created_at',{ascending:false})
+   .limit(100);
+
+  if(error){
+   $('list').textContent=
+    'Lỗi tải dữ liệu: '+error.message;
+
+   console.error('Lỗi tải tin nhắn:',error);
+   return;
+  }
+
+  allMessages=data||[];
+  render();
+
+ }catch(error){
+  $('list').textContent=
+   'Lỗi kết nối: '+error.message;
+
+  console.error(error);
  }
-
- allMessages=data||[];
- render();
 }
 
+
+// Hiển thị lời nhắn
 function render(){
+
  const keyword=$('search').value.trim().toLowerCase();
  const category=$('filter').value;
 
  const items=allMessages.filter(m=>
   (category==='Tất cả'||m.category===category)&&
-  (String(m.name).toLowerCase().includes(keyword)||
-   String(m.message).toLowerCase().includes(keyword))
+  (
+   String(m.name).toLowerCase().includes(keyword)||
+   String(m.message).toLowerCase().includes(keyword)
+  )
  );
 
- $('count').textContent=`Hiển thị ${items.length} lời nhắn`;
+ $('count').textContent=
+  `Hiển thị ${items.length} lời nhắn`;
 
  if(!items.length){
-  $('list').innerHTML='<div class="empty">Không tìm thấy lời nhắn nào 💗</div>';
+  $('list').innerHTML=
+   '<div class="empty">Không tìm thấy lời nhắn nào 💗</div>';
   return;
  }
 
@@ -177,14 +239,22 @@ function render(){
   <article class="note">
    <div class="note-head">
     <strong>💜 ${escapeHTML(m.name)}</strong>
-    <span class="time">${escapeHTML(m.category||'Tâm sự')}</span>
+    <span class="time">
+     ${escapeHTML(m.category||'Tâm sự')}
+    </span>
    </div>
+
    <p>${escapeHTML(m.message)}</p>
-   <div class="time">${dateText(m.created_at)}</div>
+
+   <div class="time">
+    ${dateText(m.created_at)}
+   </div>
+
    <div class="actions">
     <button class="heart" data-like="${m.id}">
      ❤️ ${Number(m.likes_count)||0}
     </button>
+
     <button class="report" data-report="${m.id}">
      ⚑ Báo cáo
     </button>
@@ -193,7 +263,10 @@ function render(){
  `).join('');
 }
 
+
+// XỬ LÝ GỬI LỜI NHẮN
 $('form').addEventListener('submit',async e=>{
+
  e.preventDefault();
 
  const name=$('name').value.trim()||'Ẩn danh';
@@ -201,36 +274,70 @@ $('form').addEventListener('submit',async e=>{
  const category=$('category').value;
 
  if(!message||message.length>500){
-  $('status').textContent='Vui lòng nhập lời nhắn hợp lệ.';
+  $('status').textContent=
+   'Vui lòng nhập lời nhắn hợp lệ.';
   return;
  }
 
  $('send').disabled=true;
  $('status').textContent='Đang gửi...';
 
- const {error}=await db.from('messages').insert({
-  name,message,category
- });
+ try{
 
- $('send').disabled=false;
+  const {error}=await db
+   .from('messages')
+   .insert({
+    name:name,
+    message:message,
+    category:category
+   });
 
- if(error){
-  $('status').textContent='Gửi thất bại. Hãy thử lại!';
-  console.error(error);return;
+  if(error){
+   $('status').textContent=
+    'Gửi thất bại: '+error.message;
+
+   console.error('Lỗi Supabase:',error);
+   return;
+  }
+
+  $('form').reset();
+
+  $('status').textContent=
+   'Gửi lời nhắn thành công! 💗';
+
+  await loadMessages();
+
+ }catch(error){
+
+  $('status').textContent=
+   'Lỗi kết nối: '+error.message;
+
+  console.error('Lỗi gửi lời nhắn:',error);
+
+ }finally{
+
+  $('send').disabled=false;
+
  }
 
- $('form').reset();
- $('status').textContent='Gửi lời nhắn thành công! 💗';
- await loadMessages();
 });
 
+
+// XỬ LÝ THẢ TIM VÀ BÁO CÁO
 $('list').addEventListener('click',async e=>{
+
  const like=e.target.closest('[data-like]');
  const report=e.target.closest('[data-report]');
 
+
+ // Thả tim
  if(like){
+
   const id=Number(like.dataset.like);
-  const last=JSON.parse(localStorage.getItem('liked_messages')||'[]');
+
+  const last=JSON.parse(
+   localStorage.getItem('liked_messages')||'[]'
+  );
 
   if(last.includes(id)){
    alert('Bạn đã thả tim lời nhắn này trên thiết bị!');
@@ -238,52 +345,114 @@ $('list').addEventListener('click',async e=>{
   }
 
   like.disabled=true;
-  const {error}=await db.from('message_likes').insert({
-   message_id:id,voter_id:voterId()
-  });
 
-  if(error){
-   alert('Chưa thể thả tim. Có thể bạn đã thích lời nhắn này.');
+  try{
+
+   const {error}=await db
+    .from('message_likes')
+    .insert({
+     message_id:id,
+     voter_id:voterId()
+    });
+
+   if(error){
+    console.error('Lỗi thả tim:',error);
+    alert('Không thể thả tim: '+error.message);
+    like.disabled=false;
+    return;
+   }
+
+   last.push(id);
+
+   localStorage.setItem(
+    'liked_messages',
+    JSON.stringify(last)
+   );
+
+   await loadMessages();
+
+  }catch(error){
+
+   alert('Lỗi kết nối: '+error.message);
    like.disabled=false;
-   return;
-  }
 
-  last.push(id);
-  localStorage.setItem('liked_messages',JSON.stringify(last));
-  await loadMessages();
+  }
  }
 
+
+ // Báo cáo
  if(report){
-  const reason=prompt('Lý do báo cáo lời nhắn này?');
+
+  const reason=prompt(
+   'Lý do báo cáo lời nhắn này?'
+  );
+
   if(!reason||reason.trim().length<3)return;
 
-  const {error}=await db.from('message_reports').insert({
-   message_id:Number(report.dataset.report),
-   reason:reason.trim().slice(0,200)
-  });
+  try{
 
-  alert(error?'Không gửi được báo cáo.':'Đã gửi báo cáo. Cảm ơn bạn!');
+   const {error}=await db
+    .from('message_reports')
+    .insert({
+     message_id:Number(report.dataset.report),
+     reason:reason.trim().slice(0,200)
+    });
+
+   if(error){
+    console.error('Lỗi báo cáo:',error);
+    alert('Không gửi được báo cáo: '+error.message);
+   }else{
+    alert('Đã gửi báo cáo. Cảm ơn bạn!');
+   }
+
+  }catch(error){
+
+   alert('Lỗi kết nối: '+error.message);
+
+  }
  }
+
 });
 
+
+// Tìm kiếm và lọc
 $('search').addEventListener('input',render);
+
 $('filter').addEventListener('change',render);
+
 $('refresh').addEventListener('click',loadMessages);
 
-setInterval(loadMessages,30000);
 
+// Hiệu ứng trái tim bay
 function floatingHeart(){
+
  const h=document.createElement('span');
+
  h.className='float-heart';
- h.textContent=['💗','💜','💕','✨'][Math.floor(Math.random()*4)];
+
+ h.textContent=['💗','💜','💕','✨'][
+  Math.floor(Math.random()*4)
+ ];
+
  h.style.left=Math.random()*100+'%';
+
  h.style.fontSize=(15+Math.random()*17)+'px';
+
  $('effects').appendChild(h);
+
  setTimeout(()=>h.remove(),5000);
 }
+
 setInterval(floatingHeart,1100);
 
+
+// Tự tải lại danh sách mỗi 30 giây
+setInterval(loadMessages,30000);
+
+
+// Khởi động website
 loadMessages();
+
 </script>
 </body>
  </html>
